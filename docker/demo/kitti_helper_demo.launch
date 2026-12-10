@@ -1,0 +1,13 @@
+<launch>
+    <!-- [replication] parametrised copy of estimator/launch/kitti_helper.launch -->
+    <arg name="dataset_folder" default="/data/kitti/" />
+    <arg name="seq_num" default="04" />
+    <arg name="output_bag_file" default="/data/kitti/04.bag" />
+    <param name="use_sim_time" value="false" />
+    <param name="dataset_folder" type="string" value="$(arg dataset_folder)" />
+    <param name="sequence_number" type="string" value="$(arg seq_num)" />
+    <param name="to_bag" value="true" />
+    <param name="output_bag_file" type="string" value="$(arg output_bag_file)" />
+    <param name="publish_delay" value="1" />
+    <node name="kittiHelper" pkg="mloam" type="kittiHelper" output="log" required="true" />
+</launch>

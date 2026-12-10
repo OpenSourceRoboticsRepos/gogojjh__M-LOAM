@@ -1,0 +1,52 @@
+# M-LOAM / M-LOAM-GF (ICRA 2021 "Greedy-Based Feature Selection for Efficient LiDAR SLAM")
+# Replication image: ROS 1 Melodic (Ubuntu 18.04), CPU only.
+#
+# The upstream docker/Dockerfile does not parse (missing "\" line continuations,
+# "$(ROS_DISTRO)" instead of "${ROS_DISTRO}") and never builds the workspace, so
+# this file replaces it. Only the packages needed by the estimator are built
+# (mloam_common, mloam_msgs, mloam_pcl, mloam); mloam_loop / mloam_test need
+# extra libraries (libpointmatcher, g2o, ...) and are not used by the paper demo.
+#
+# Build (from the repository root):
+#   docker build --progress=plain -t osrr/gogojjh__m-loam:demo -f docker/Dockerfile.demo .
+#
+# Run the demo (downloads KITTI raw 2011_09_30_drive_0016 = KITTI odometry seq 04,
+# ~1.1 GB, into the mounted /data on the first run; then runs M-LOAM mapping with
+# several feature-selection settings and prints accuracy/runtime + "[demo] RESULT"):
+#   docker run --rm --name osrr_mloam -e ROS_DOMAIN_ID=219 \
+#       -v /path/to/kitti_cache:/data -v /path/to/results:/results \
+#       osrr/gogojjh__m-loam:demo
+#
+# Options (env): METHODS="wo_gf:1.0 gd_float:0.2 gd_fix:0.2 rnd:0.2 fps:0.2"  BASELINES="aloam" (or "")
+#                PLAY_RATE=0.5 (1.0 = real time; frames get dropped on a loaded host)  ROS_MASTER_PORT=11519
+FROM ros:melodic-perception-bionic
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        python-catkin-tools python-numpy unzip wget \
+        libceres-dev libgoogle-glog-dev libgflags-dev libomp-dev libsuitesparse-dev \
+        ros-melodic-tf ros-melodic-tf-conversions ros-melodic-cv-bridge \
+        ros-melodic-image-transport ros-melodic-pcl-ros ros-melodic-pcl-conversions \
+        ros-melodic-rosbag ros-melodic-roslaunch \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV CATKIN_WS=/root/catkin_ws
+COPY mloam_common/libs  ${CATKIN_WS}/src/M-LOAM/mloam_common/libs
+COPY mloam_msgs         ${CATKIN_WS}/src/M-LOAM/mloam_msgs
+COPY mloam_pcl          ${CATKIN_WS}/src/M-LOAM/mloam_pcl
+COPY estimator          ${CATKIN_WS}/src/M-LOAM/estimator
+
+# Baseline compared in the paper (Table II/III): A-LOAM, pinned to the current master commit.
+RUN git clone https://github.com/HKUST-Aerial-Robotics/A-LOAM.git ${CATKIN_WS}/src/A-LOAM && \
+    cd ${CATKIN_WS}/src/A-LOAM && git checkout e51f88c12b483ce42dfa219783712c7234dc8c08
+
+ARG JOBS=3
+WORKDIR ${CATKIN_WS}
+RUN . /opt/ros/melodic/setup.sh && \
+    catkin config --extend /opt/ros/melodic --cmake-args -DCMAKE_BUILD_TYPE=Release && \
+    catkin build -j${JOBS} -p1 --no-status mloam_common mloam_msgs mloam_pcl mloam aloam_velodyne
+
+COPY docker/demo /opt/demo
+RUN chmod +x /opt/demo/*.sh /opt/demo/*.py
+
+CMD ["/opt/demo/run_demo.sh"]

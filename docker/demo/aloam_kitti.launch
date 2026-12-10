@@ -1,0 +1,13 @@
+<launch>
+    <!-- [replication] A-LOAM baseline (HKUST-Aerial-Robotics/A-LOAM), HDL-64 settings as in
+         estimator/launch/mloam_realvehicle_kitti.launch (skip_frame 2 -> 5 Hz mapping, 0.4/0.8 m voxels) -->
+    <param name="use_sim_time" value="true" />
+    <param name="scan_line" type="int" value="64" />
+    <param name="mapping_skip_frame" type="int" value="2" />
+    <param name="minimum_range" type="double" value="5"/>
+    <param name="mapping_line_resolution" type="double" value="0.4"/>
+    <param name="mapping_plane_resolution" type="double" value="0.8"/>
+    <node pkg="aloam_velodyne" type="ascanRegistration" name="ascanRegistration" output="screen" />
+    <node pkg="aloam_velodyne" type="alaserOdometry" name="alaserOdometry" output="screen" />
+    <node pkg="aloam_velodyne" type="alaserMapping" name="alaserMapping" output="screen" />
+</launch>
